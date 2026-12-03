@@ -28,6 +28,7 @@ const AREA = {
   margins: { bg: '#ad9c7e', far: 'rgba(70,52,38,.3)', mid: 'rgba(42,30,20,.5)', fog: 'rgba(173,156,126,', rock: '#33261d', hatch: 'rgba(255,230,190,.12)', edge: '#e8cf9e', mote: '255,245,220', sil: 'pencil' },
   works: { bg: '#94705a', far: 'rgba(70,35,25,.32)', mid: 'rgba(38,18,12,.55)', fog: 'rgba(148,112,90,', rock: '#2b1b16', hatch: 'rgba(255,200,170,.12)', edge: '#e0a07a', mote: '255,215,180', sil: 'gear' },
   spire: { bg: '#6a648c', far: 'rgba(28,22,52,.38)', mid: 'rgba(16,12,34,.6)', fog: 'rgba(106,100,140,', rock: '#1b162d', hatch: 'rgba(210,200,255,.12)', edge: '#c9bdf2', mote: '230,220,255', sil: 'spire', moon: true },
+  void: { bg: '#07060d', far: 'rgba(20,16,40,.5)', mid: 'rgba(10,8,20,.7)', fog: 'rgba(40,30,80,', rock: '#15121f', hatch: 'rgba(150,130,255,.1)', edge: '#8c7cd6', mote: '170,150,255', sil: 'spire' },
   cave: { bg: '#1a1b26', far: 'rgba(0,0,0,.4)', mid: 'rgba(0,0,0,.6)', fog: 'rgba(30,32,48,', rock: '#0f1018', hatch: 'rgba(120,140,200,.08)', edge: '#4b5680', mote: '140,255,200', sil: 'bottle' },
   plaza: { bg: '#5b5577', far: 'rgba(30,24,50,.35)', mid: 'rgba(18,14,30,.55)', fog: 'rgba(91,85,119,', rock: '#221d33', hatch: 'rgba(255,220,180,.1)', edge: '#e8c48f', mote: '255,220,160', sil: 'spire', moon: true },
 };
@@ -38,23 +39,39 @@ const STAGES = [
   { name: 'The Margins', sub: 'notes nobody finished', boss: 'stapler' },
   { name: 'The Crown Spire', sub: 'the top of the notebook', boss: 'king' },
 ];
+// Stepping platforms added so every adventure jump is comfortable (room index: [x, y, width, tile]).
+const EXTRA = {
+  1: [[4,15,3,"="], [19,15,3,"="], [29,12,3,"="]],
+  2: [[14,19,3,"="], [19,17,3,"="], [18,14,3,"="], [19,10,3,"="]],
+  3: [[2,15,3,"="]],
+  7: [[2,15,3,"="], [24,12,3,"="]],
+  8: [[1,27,3,"="], [1,25,3,"="], [4,21,3,"="], [2,17,3,"="], [2,15,3,"="]],
+  9: [[19,15,3,"="]],
+  10: [[13,23,3,"="], [14,15,3,"="], [6,12,3,"="], [8,8,3,"="]],
+  15: [[12,28,3,"="], [13,11,3,"="]],
+  16: [[8,12,3,"="]],
+  17: [[17,9,3,"="]]
+};
+// Benches: an ink fountain at a reachable spot in each adventure level. Resting there heals you and saves the checkpoint.
+const BENCH = { 0: [20, 14], 1: [24, 13], 2: [19, 16], 3: [24, 12], 7: [21, 16], 8: [9, 28], 9: [22, 13], 10: [14, 22], 14: [20, 9], 15: [12, 27], 16: [16, 13], 17: [11, 28] };
 const ROOMS = [];
 function makeRoom(stage, kind, w, h, area, fn) {
   const g = []; for (let j = 0; j < h; j++) { const r = []; for (let i = 0; i < w; i++) r.push(i === 0 || j === 0 || i === w - 1 || j === h - 1 ? '#' : '.'); g.push(r); }
   const R = { stage, kind, w, h, area, g, signs: [], spawns: [], spinners: [], movers: [], start: { x: 2, y: h - 2 }, boss: null };
-  const api = { f(x, y, w, h, c = '#') { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (g[j] && g[j][i] !== undefined) g[j][i] = c; }, s(x, y, c) { g[y][x] = c; }, sign(x, y, t) { R.signs.push({ x, y, t }); }, start(x, y) { R.start = { x, y }; }, door(x, y) { g[y][x] = 'E'; g[y - 1][x] = 'E'; }, boss(b) { R.boss = b; } };
+  const api = { voidRoom() { R.isVoid = true; }, f(x, y, w, h, c = '#') { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (g[j] && g[j][i] !== undefined) g[j][i] = c; }, s(x, y, c) { g[y][x] = c; }, sign(x, y, t) { R.signs.push({ x, y, t }); }, start(x, y) { R.start = { x, y }; }, door(x, y) { g[y][x] = 'E'; g[y - 1][x] = 'E'; }, boss(b) { R.boss = b; } };
   fn(api);
   let si = 0;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = g[j][i];
     if ('bftg$'.includes(c)) { R.spawns.push({ c, x: i * T, y: j * T, id: 's' + R.spawns.length }); g[j][i] = '.'; }
     if (c === 'O') { const easy = kind === 'park' ? 1 : .7; R.spinners.push({ cx: i * T + 20, cy: j * T + 20, len: kind === 'park' ? 100 : 80, spd: (si++ % 2 ? -1.9 : 1.7) * easy }); g[j][i] = '.'; }
+    if (c === 'P') { const k = R.movers.length; R.movers.push({ ox: i * T, oy: j * T, x: i * T, y: j * T, py: j * T, w: 3 * T, h: 16, dx: 0, dy: -3 * T, per: 3.6 + (k % 3) * .6, vx: 0, vy: 0, id: k, pillar: true }); g[j][i] = '.'; }
     if (c === 'H' || c === 'I') { const k = R.movers.length; R.movers.push({ ox: i * T, oy: j * T, x: i * T, y: j * T, py: j * T, w: 3 * T, h: 16, dx: c === 'H' ? 5 * T : 0, dy: c === 'I' ? -4 * T : 0, per: 3.2 + (k % 3) * .5, vx: 0, vy: 0, id: k }); g[j][i] = '.'; } }
   return R;
 }
 const LORE_PREP = ['the eraser ate the first page. it never stopped being hungry.', 'the stapler was a pencil case once. it still remembers.', 'the Ink King wrote all of this. the ink is his tears.'];
 function prepRoom(stage, area) { return makeRoom(stage, 'prep', 30, 14, area, r => { r.f(1, 1, 28, 2); r.start(2, 12); r.sign(3, 10, LORE_PREP[stage]); r.s(6, 12, 'L'); r.s(9, 12, 'Q'); r.s(11, 12, 'K'); r.s(15, 12, 'F'); r.s(19, 12, 'N'); r.s(22, 12, 'Q'); r.s(24, 12, 'U'); r.s(25, 12, 'U'); r.s(13, 4, 'Y'); r.s(21, 4, 'Y'); r.door(28, 12); }); }
 function tunnelRoom(stage) { return makeRoom(stage, 'tunnel', 36, 10, 'cave', r => { r.f(1, 1, 34, 3); r.start(2, 8); r.sign(4, 7, 'the dark is just the page turned over.'); r.f(10, 8, 2, 1); r.f(20, 8, 3, 1); for (const x of [6, 15, 26, 31]) r.s(x, 8, 'M'); for (const x of [8, 18, 28]) r.s(x, 4, 'V'); r.door(34, 8); }); }
-function add(r) { r.i = ROOMS.length; ROOMS.push(r); }
+function add(r) { r.i = ROOMS.length; const bn = BENCH[r.i]; if (bn) r.g[bn[1]][bn[0]] = 'F'; const ex = EXTRA[r.i]; if (ex) for (const [x, y, w, c] of ex) for (let i = x; i < x + w; i++) if (r.g[y][i] === '.') r.g[y][i] = c; ROOMS.push(r); }
 // ---- Stage 1: The Ink Gutter
 add(makeRoom(0, 'level', 44, 16, 'gutter', r => { r.f(1, 1, 42, 2); r.start(2, 14); r.sign(2, 14, 'A D run · Space jump'); r.f(10, 13, 3, 2); r.sign(13, 14, 'click to slash where you aim'); r.s(18, 14, 'b'); r.f(21, 14, 3, 1, '^'); r.f(20, 11, 5, 1, '=');
   r.sign(26, 14, 'hit rocks for shards'); r.s(29, 14, '$'); r.f(31, 13, 4, 2); r.s(34, 8, 'f'); r.sign(36, 14, 'press 2 for the bow'); r.door(42, 14); }));
@@ -95,6 +112,7 @@ course('Ink Pools', 'gutter', 56, 18, r => { r.start(2, 16); r.f(6, 16, 46, 1, '
 course('Crumble Climb', 'margins', 30, 30, r => { r.start(2, 28); r.f(8, 28, 20, 1, '^'); r.f(6, 25, 3, 1, 'C'); r.f(11, 22, 3, 1, 'C'); r.f(16, 19, 3, 1, 'C'); r.f(21, 16, 3, 1); r.s(22, 15, 'k'); r.f(16, 13, 3, 1, 'C'); r.f(11, 10, 3, 1, 'C'); r.f(6, 7, 3, 1, 'C'); r.f(11, 4, 8, 1); r.s(17, 3, 'W'); });
 course('Wall Runner', 'works', 34, 32, r => { r.start(2, 30); r.sign(2, 30, 'jump off the walls'); r.f(6, 20, 2, 10); r.f(12, 12, 2, 12); r.f(6, 4, 2, 12); r.f(14, 4, 19, 1); r.f(8, 30, 24, 1, '^'); r.s(12, 11, 'k'); r.s(31, 3, 'W'); });
 course('Spinning Mills', 'works', 54, 18, r => { r.start(2, 16); r.f(6, 16, 44, 1, '^'); r.f(7, 13, 3, 1); r.s(12, 11, 'O'); r.f(14, 13, 3, 1); r.s(19, 12, 'H'); r.s(28, 9, 'O'); r.f(29, 12, 3, 1); r.s(30, 11, 'k'); r.f(35, 10, 3, 1); r.s(40, 8, 'O'); r.s(41, 14, 'I'); r.f(46, 9, 3, 1); r.s(51, 16, 'W'); });
+course('The Endless Void', 'void', 66, 15, r => { r.voidRoom(); r.f(1, 14, 64, 1, '.'); r.start(2, 11); r.sign(2, 11, 'the void is endless. pillars rise for you.'); r.f(1, 12, 5, 2); for (const x of [8, 13, 18, 23, 28, 33, 38, 49, 54, 59]) r.s(x, 13, 'P'); r.s(24, 11, 'k'); r.f(43, 12, 6, 2); r.s(45, 11, 'k'); r.f(62, 12, 3, 2); r.s(63, 11, 'W'); });
 course('Sky Gauntlet', 'spire', 60, 24, r => { r.start(2, 22); r.sign(2, 22, 'glide across the big gap'); r.f(5, 22, 52, 1, '^'); r.f(6, 19, 3, 1); r.f(14, 19, 2, 1); r.f(22, 16, 2, 1); r.s(22, 15, 'k'); r.f(34, 17, 3, 1); r.s(39, 15, 'C'); r.s(41, 14, 'C'); r.s(43, 13, 'C'); r.s(47, 10, 'O'); r.f(46, 12, 3, 1); r.s(50, 12, 'H'); r.s(57, 22, 'W'); });
 const stageFirst = s => ROOMS.findIndex(r => r.stage === s);
 const LOBBY = makeRoom(-1, 'lobby', 48, 16, 'plaza', r => { r.f(1, 12, 46, 3); r.start(24, 11); r.s(24, 11, 'Z'); r.s(6, 11, 'L'); r.s(42, 11, 'L'); r.s(13, 11, 'j'); r.s(35, 11, 'j'); r.s(18, 11, 'N'); r.s(3, 11, 'T'); r.s(30, 11, 'T'); r.s(45, 11, 'T');
@@ -102,7 +120,7 @@ const LOBBY = makeRoom(-1, 'lobby', 48, 16, 'plaza', r => { r.f(1, 12, 46, 3); r
 LOBBY.i = -1;
 
 /* ============ profile / save ============ */
-const NEWPROF = () => ({ v: VERSION, name: '', color: '#d9553f', credits: 0, up: { sword: 0, bow: 0, hp: 0, spd: 0, ink: 0 }, beat: {}, seen: {}, unlocked: 0, cp: null, deaths: 0, time: 0, park: {}, parkClear: {} });
+const NEWPROF = () => ({ v: VERSION, name: '', color: '#d9553f', credits: 0, up: { sword: 0, bow: 0, hp: 0, spd: 0, ink: 0 }, beat: {}, seen: {}, unlocked: 0, cp: null, deaths: 0, time: 0, park: {}, parkClear: {}, charms: { owned: [], eq: [] } });
 let prof = NEWPROF(), net = { room: null, user: null, db: null }, uid = null, profDoc = null, saveTimer = 0;
 function loadLocal() { try { const s = JSON.parse(localStorage.getItem('inkbound.profile') || 'null'); if (s && s.v) return Object.assign(NEWPROF(), s); } catch (e) {} return null; }
 function persist() { try { localStorage.setItem('inkbound.profile', JSON.stringify(prof)); } catch (e) {} if (profDoc && !saveTimer) saveTimer = setTimeout(() => { saveTimer = 0; profDoc.set(JSON.parse(JSON.stringify(prof))).catch(() => {}); }, 1500); }
@@ -113,11 +131,18 @@ const UPG = [
   { k: 'spd', name: 'Quick Hands', d: 'attack 10% faster', max: 3, cost: [80, 160, 260] },
   { k: 'ink', name: 'Bigger Ink Pot', d: '+1 heal worth of ink', max: 3, cost: [50, 110, 190] },
 ];
+const CHARMS = [
+  { id: 'swift', name: 'Swift Ink', d: 'run 15% faster', cost: 60 },
+  { id: 'thick', name: 'Thick Ink', d: '+1 max heart', cost: 90 },
+  { id: 'deep', name: 'Deep Pockets', d: '+50% shards', cost: 120 },
+  { id: 'quill', name: 'Quick Quill', d: 'attacks 15% faster', cost: 100 },
+];
+const charmOn = id => !!(prof.charms && prof.charms.eq.includes(id));
 const beats = () => Object.keys(prof.beat).length;
-const maxHp = () => 5 + prof.up.hp + beats();
+const maxHp = () => 5 + prof.up.hp + beats() + (charmOn('thick') ? 1 : 0);
 const swordDmg = () => 12 + prof.up.sword * 4 + beats() * 3;
 const bowDmg = () => 9 + prof.up.bow * 4 + beats() * 3;
-const cdMul = () => 1 - .1 * prof.up.spd;
+const cdMul = () => (1 - .1 * prof.up.spd) * (charmOn('quill') ? .85 : 1);
 const inkMax = () => 99 + 33 * prof.up.ink;
 const COLORS = ['#d9553f', '#4f7fd0', '#e0a83a', '#5aa05a', '#a05ad0', '#e070a0', '#30b0b0', '#f6efdc'];
 
@@ -152,13 +177,14 @@ function hud() {
   if (pz && cur.kind === 'park') $('stageLbl').textContent = 'Peaceful · course ' + (cur.course + 1) + ': ' + cur.cname + ' · ' + fmtT(park.t) + ' · ' + park.falls + ' falls';
   if (cur && cur.stage >= 0) { const st = STAGES[cur.stage], rooms = ROOMS.filter(r => r.stage === cur.stage), k = rooms.indexOf(cur) + 1; $('stageLbl').textContent = 'Page ' + (cur.stage + 1) + ' · ' + st.name + ' · ' + (cur.kind === 'boss' ? 'boss' : cur.kind === 'prep' ? 'rest stop' : cur.kind === 'tunnel' ? 'the dark' : 'room ' + k) + (mode === 'mp' && diff ? ' · ' + diff.label : ''); }
 }
-function award(n, x, y) { if (!n) return; prof.credits += n; floats.push({ x: x != null ? x : pl.x + 13, y: y != null ? y : pl.y - 10, t: 1.2, s: '+' + n }); sfx(1300 + Math.random() * 300, .05, 'triangle', .03); persist(); $('hCr').textContent = prof.credits; }
+function award(n, x, y) { if (!n) return; if (charmOn('deep')) n = Math.round(n * 1.5); prof.credits += n; floats.push({ x: x != null ? x : pl.x + 13, y: y != null ? y : pl.y - 10, t: 1.2, s: '+' + n }); sfx(1300 + Math.random() * 300, .05, 'triangle', .03); persist(); $('hCr').textContent = prof.credits; }
 
 /* ============ input ============ */
 const keys = { l: 0, r: 0, u: 0, dn: 0, j: 0, d: 0, a: 0, h: 0 }; let jumpPress = 0, dashPress = 0, atkPress = 0, upPress = 0;
 const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'dn', KeyS: 'dn', Space: 'j', KeyK: 'j', ShiftLeft: 'd', ShiftRight: 'd', KeyL: 'd', KeyJ: 'a', KeyX: 'a', KeyF: 'h', KeyQ: 'h' };
 const typing = () => document.activeElement && document.activeElement.tagName === 'INPUT';
-function press(k, v) { if (v && !keys[k]) { if (k === 'j') jumpPress = 1; if (k === 'd') dashPress = 1; if (k === 'a') atkPress = 1; if (k === 'u') upPress = 1; } keys[k] = v; }
+let uLock = false; // after a death, a held W must be released and pressed again before it counts
+function press(k, v) { if (v && !keys[k]) { if (k === 'j') jumpPress = 1; if (k === 'd') dashPress = 1; if (k === 'a') atkPress = 1; if (k === 'u' && !uLock) upPress = 1; } if (k === 'u' && !v) uLock = false; keys[k] = v; }
 const canMove = () => (state === 'play' || state === 'lobby') && !cut;
 addEventListener('keydown', e => { audioOn(); if (typing()) return; const k = KMAP[e.code];
   if (k && canMove()) { e.preventDefault(); press(k, 1); }
@@ -190,7 +216,7 @@ function confetti(x, y, n, sp = 300) { for (let j = 0; j < n; j++) parts.push({ 
 function shardBurst(x, y, n) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = 120 + Math.random() * 200; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 150, life: .7, r: 4, col: '#b9c0d4', g: 700, sq: 1 }); } }
 
 /* ============ tiles ============ */
-function rawTile(tx, ty) { if (tx < 0 || ty < 0 || tx >= cur.w || ty >= cur.h) return '#'; return cur.g[ty][tx]; }
+function rawTile(tx, ty) { if (tx < 0 || ty < 0 || tx >= cur.w) return '#'; if (ty >= cur.h) return cur.isVoid ? '.' : '#'; return cur.g[ty][tx]; }
 function tile(tx, ty) { let c = rawTile(tx, ty);
   if (lock && (tx === 0 || ty === 0 || tx === cur.w - 1 || ty === cur.h - 1)) return '#';
   if (c === 'C') { const k = crumb[tx + ',' + ty]; if (k && k.gone > 0) return '.'; }
@@ -248,7 +274,7 @@ const G = 2300, JV = 790, RUN = 340;
 const abil = () => ({ wall: curIdx < 0 || cur.kind === 'park' || cur.stage >= 1, dbl: curIdx < 0 || cur.kind === 'park' || cur.stage >= 2 });
 function hurt(fromX, amt = 1) { if (pl.inv > 0 || pl.dead || cut) return; if (mode === 'peace') return hazard(); pl.hp -= amt; pl.focus = 0; pl.glide = false; hud(); if (pl.hp <= 0) return die(); pl.inv = 1.1; hs = .1; shake = .28; pl.vx = (pl.x + 13 < fromX ? -1 : 1) * 420; pl.vy = -480; pl.dash = 0; pl.kbT = .2; pl.jumping = false; splat(pl.x + 13, pl.y + 20, 8, INK, 200); sfx(160, .2, 'sawtooth', .07, -80); }
 function hazard() { if (pl.inv > .9 || pl.dead || cut) return; if (mode === 'peace') { park.falls++; park.t += 3; splat(pl.x + 13, pl.y + 30, 14, INK, 260); sfx(200, .25, 'sawtooth', .07, -120); fade = .45; hs = .15; pl.x = park.cp.x; pl.y = park.cp.y; pl.vx = pl.vy = 0; pl.dash = 0; pl.glide = false; pl.inv = 1; pl.scarf = []; pl.onMover = null; return; } pl.hp--; hud(); splat(pl.x + 13, pl.y + 30, 14, INK, 260); sfx(200, .25, 'sawtooth', .07, -120); shake = .25; if (pl.hp <= 0) return die(); hs = .25; fade = .5; pl.x = pl.safe.x; pl.y = pl.safe.y; pl.vx = pl.vy = 0; pl.dash = 0; pl.glide = false; pl.inv = 1.2; pl.scarf = []; }
-function die() { if (pl.dead) return; pl.dead = mode === 'mp' ? 4 : 1.2; prof.deaths++;
+function die() { if (pl.dead) return; pl.dead = mode === 'mp' ? 4 : 1.2; prof.deaths++; if (keys.u) uLock = true;
   if (mode === 'sp' && curIdx >= 0 && prof.credits > 0) { const amt = Math.max(1, Math.floor(prof.credits * .25)); prof.credits -= amt; prof.lost = { r: curIdx, x: pl.x, y: pl.y, n: amt }; toast('You dropped ' + amt + ' shards. Reach them to get them back.'); }
   persist(); shake = .35; pl.hp = 0; pl.glide = false; hud(); splat(pl.x + 13, pl.y + 20, 30); sfx(220, .4, 'sawtooth', .08, -160); if (mode === 'mp') toast('Splatted! Back in 4…'); }
 function respawnSP() { const idx = prof.cp ? prof.cp.room : stageFirst(runStage); pl.hp = maxHp(); pl.ink = Math.min(pl.ink, inkMax()); enterRoom(idx, 'quiet'); fade = .7; }
@@ -281,7 +307,7 @@ function playerStep(dt) {
   const sliding = A.wall && !pl.ground && pl.wall && pl.vy > 0 && (keys.l && pl.wall < 0 || keys.r && pl.wall > 0);
   if (pl.dash > 0) { pl.dash -= dt; pl.vx = pl.face * 780; pl.vy = 0; ghosts.push({ x: pl.x, y: pl.y, life: .25 }); }
   else if (pl.glide) { const tg = pl.kbT > 0 ? pl.vx : dir * 560; pl.vx += Math.sign(tg - pl.vx) * Math.min(Math.abs(tg - pl.vx), 1500 * dt); pl.vy = pl.vy < 0 ? pl.vy + G * 1.2 * dt : Math.min(110, pl.vy + G * .35 * dt); }
-  else { const acc = pl.ground ? 3200 : 2100, tg = pl.kbT > 0 || pl.wlock > 0 ? pl.vx : (pl.focus > 0 ? 0 : dir * RUN); pl.vx += Math.sign(tg - pl.vx) * Math.min(Math.abs(tg - pl.vx), acc * dt); pl.vy = Math.min(1150, pl.vy + G * dt); if (sliding) { pl.vy = Math.min(pl.vy, 150); if (Math.random() < .3) puff(pl.x + (pl.wall > 0 ? 26 : 0), pl.y + 10, 1, '#ddd', 30); } }
+  else { const acc = pl.ground ? 3200 : 2100, tg = pl.kbT > 0 || pl.wlock > 0 ? pl.vx : (pl.focus > 0 ? 0 : dir * RUN * (charmOn('swift') ? 1.15 : 1)); pl.vx += Math.sign(tg - pl.vx) * Math.min(Math.abs(tg - pl.vx), acc * dt); pl.vy = Math.min(1150, pl.vy + G * dt); if (sliding) { pl.vy = Math.min(pl.vy, 150); if (Math.random() < .3) puff(pl.x + (pl.wall > 0 ? 26 : 0), pl.y + 10, 1, '#ddd', 30); } }
   if (pl.ground) { pl.coyote = .1; pl.canDash = true; pl.dbl = false; pl.glide = false; } else pl.coyote -= dt; if (sliding || pl.kbT > 0) pl.glide = false;
   if (pl.buf > 0 && pl.kbT <= 0) {
     if (pl.coyote > 0 && !(keys.dn && pl.onOne)) { pl.vy = -JV; pl.ground = false; pl.coyote = 0; pl.buf = 0; pl.jumping = true; pl.sx = .72; pl.sy = 1.3; puff(pl.x + 13, pl.y + 40, 5); sfx(520, .09, 'square', .04, 300); }
@@ -326,7 +352,7 @@ function playerStep(dt) {
       if (c === 'E' && doorOpen()) atDoor = true;
       if (c === 'k' && mode === 'peace' && park.cpKey !== tx + ',' + ty) { park.cpKey = tx + ',' + ty; park.cp = { x: X + 7, y: (ty + 1) * T - pl.h }; toast('Checkpoint!'); sfx(660, .1, 'sine', .06); setTimeout(() => sfx(990, .15, 'sine', .05), 90); puff(X + 20, Y - 20, 12, '#5aa05a', 120); }
       if (c === 'W' && mode === 'peace' && !park.done) finishCourse();
-      if (c === 'F' && pl.hp < maxHp() && Math.random() < dt * 3) { pl.hp = maxHp(); pl.ink = inkMax(); hud(); sfx(880, .2, 'sine', .06, 300); puff(X + 20, Y, 14, '#9fb6e0', 120); toast('The ink fountain heals you'); }
+      if (c === 'F' && Math.random() < dt * 3 && (pl.hp < maxHp() || (mode === 'sp' && curIdx >= 0 && cur.stage >= 0 && cur.kind !== 'prep' && !(prof.cp && prof.cp.room === curIdx)))) { const saved = mode === 'sp' && curIdx >= 0 && cur.stage >= 0 && cur.kind !== 'prep'; pl.hp = maxHp(); pl.ink = inkMax(); if (saved) { prof.cp = { room: curIdx }; persist(); toast('Rested at the bench. Checkpoint saved.'); } else toast('The ink fountain heals you'); hud(); sfx(880, .2, 'sine', .06, 300); puff(X + 20, Y, 14, '#9fb6e0', 120); }
     }
     if (c === 'Z' || c === 'N') nearN = c; }
   if (curIdx < 0) { const pr = $('prompt'); if (nearN === 'Z') { pr.textContent = '↑  open the Play book'; pr.classList.remove('hidden'); if (upPress) openPlay(); } else pr.classList.add('hidden'); }
@@ -637,6 +663,11 @@ function renderShop() { $('shopCr').textContent = prof.credits; const g = $('sho
     const p = document.createElement('span'); p.className = 'pips'; p.textContent = pips(lv, u.max); d.appendChild(p);
     const btn = document.createElement('button'); btn.className = 'pbtn'; if (lv >= u.max) { btn.textContent = 'Maxed'; btn.disabled = true; } else { const c = u.cost[lv]; btn.textContent = 'Buy · ' + c; btn.disabled = prof.credits < c; btn.onclick = () => { if (prof.credits < c) return; prof.credits -= c; prof.up[u.k]++; if (u.k === 'hp') pl.hp++; persist(); renderShop(); hud(); sfx(880, .15, 'sine', .06, 300); }; }
     d.appendChild(btn); g.appendChild(d); }
+  for (const c of CHARMS) { const own = prof.charms.owned.includes(c.id), on = charmOn(c.id), d = document.createElement('div'); d.className = 'tile'; const b = document.createElement('b'); b.textContent = 'Charm: ' + c.name; d.appendChild(b); const sm = document.createElement('small'); sm.textContent = c.d + (own ? '' : ' · costs ' + c.cost + ' shards'); d.appendChild(sm); const btn = document.createElement('button'); btn.className = 'pbtn';
+    if (!own) { btn.textContent = 'Buy · ' + c.cost; btn.disabled = prof.credits < c.cost; btn.onclick = () => { if (prof.credits < c.cost) return; prof.credits -= c.cost; prof.charms.owned.push(c.id); if (prof.charms.eq.length < 2) prof.charms.eq.push(c.id); persist(); renderShop(); hud(); sfx(880, .15, 'sine', .06, 300); }; }
+    else if (on) { btn.textContent = 'Unequip'; btn.onclick = () => { prof.charms.eq = prof.charms.eq.filter(x => x !== c.id); persist(); renderShop(); hud(); }; }
+    else { btn.textContent = 'Equip (' + prof.charms.eq.length + '/2)'; btn.disabled = prof.charms.eq.length >= 2; btn.onclick = () => { if (prof.charms.eq.length >= 2) return; prof.charms.eq.push(c.id); persist(); renderShop(); hud(); }; }
+    d.appendChild(btn); g.appendChild(d); }
   const w = document.createElement('div'); w.className = 'tile'; w.innerHTML = '<b>Your weapons</b><small></small>'; w.querySelector('small').textContent = 'Sword (key 1): ' + swordDmg() + ' damage. Bow (key 2): ' + bowDmg() + ' damage per arrow. Beating bosses makes both stronger.'; g.appendChild(w); }
 $('shopDone').onclick = closeOv; $('shopBtn').onclick = openShop; $('lShop').onclick = openShop;
 $('pauseBtn').onclick = () => { if (state === 'play') openPause(); };
@@ -878,7 +909,7 @@ function render() {
   ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (W / 2 + J(gt * 60) * sk * S), DPR * (H / 2 + J(gt * 60 + 5) * sk * S)); ctx.translate(-cam.x, -cam.y);
   const vw = W / z / 2 + T, vh = H / z / 2 + T, x0 = Math.floor((cam.x - vw) / T), x1 = Math.floor((cam.x + vw) / T), y0 = Math.floor((cam.y - vh) / T), y1 = Math.floor((cam.y + vh) / T);
   drawSigns(); drawTerrain(x0, x1, y0, y1);
-  for (const m of cur.movers) { sketchRect(m.x, m.y, m.w, m.h, m.id * 7 + 3, '#ffe36e', 2.5); line(m.x + m.w - 14, m.y + m.h, m.x + m.w, m.y + m.h - 10, m.id, 2); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(m.x + 4, m.y + m.h + 2, m.w - 8, 4); }
+  for (const m of cur.movers) { if (m.pillar) { ctx.fillStyle = 'rgba(36,30,62,.94)'; ctx.fillRect(m.x, m.y, m.w, 320); ctx.fillStyle = '#8c7cd6'; ctx.fillRect(m.x, m.y, m.w, 4); continue; } sketchRect(m.x, m.y, m.w, m.h, m.id * 7 + 3, '#ffe36e', 2.5); line(m.x + m.w - 14, m.y + m.h, m.x + m.w, m.y + m.h - 10, m.id, 2); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(m.x + 4, m.y + m.h + 2, m.w - 8, 4); }
   for (const r of cur.spinners) { const a = gt * r.spd; ctx.save(); ctx.translate(r.cx, r.cy); ctx.rotate(a); sketchRect(-r.len, -11, r.len * 2, 22, r.cx, '#ef9aa8', 3); ctx.fillStyle = '#5b8fd6'; ctx.fillRect(-r.len * .15, -11, r.len * .3, 22); ctx.restore(); blob(r.cx, r.cy, 7, r.cx, '#ecc94b', 2.5); }
   for (const e of ens) drawEnemy(e);
   if (boss && boss.st !== 'dead') drawBoss(boss);
