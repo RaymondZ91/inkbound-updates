@@ -51,8 +51,9 @@ function makeRoom(stage, kind, w, h, area, fn) {
     if (c === 'H' || c === 'I') { const k = R.movers.length; R.movers.push({ ox: i * T, oy: j * T, x: i * T, y: j * T, py: j * T, w: 3 * T, h: 16, dx: c === 'H' ? 5 * T : 0, dy: c === 'I' ? -4 * T : 0, per: 3.2 + (k % 3) * .5, vx: 0, vy: 0, id: k }); g[j][i] = '.'; } }
   return R;
 }
-function prepRoom(stage, area) { return makeRoom(stage, 'prep', 30, 14, area, r => { r.f(1, 1, 28, 2); r.start(2, 12); r.s(6, 12, 'L'); r.s(9, 12, 'Q'); r.s(11, 12, 'K'); r.s(15, 12, 'F'); r.s(19, 12, 'N'); r.s(22, 12, 'Q'); r.s(24, 12, 'U'); r.s(25, 12, 'U'); r.s(13, 4, 'Y'); r.s(21, 4, 'Y'); r.door(28, 12); }); }
-function tunnelRoom(stage) { return makeRoom(stage, 'tunnel', 36, 10, 'cave', r => { r.f(1, 1, 34, 3); r.start(2, 8); r.f(10, 8, 2, 1); r.f(20, 8, 3, 1); for (const x of [6, 15, 26, 31]) r.s(x, 8, 'M'); for (const x of [8, 18, 28]) r.s(x, 4, 'V'); r.door(34, 8); }); }
+const LORE_PREP = ['the eraser ate the first page. it never stopped being hungry.', 'the stapler was a pencil case once. it still remembers.', 'the Ink King wrote all of this. the ink is his tears.'];
+function prepRoom(stage, area) { return makeRoom(stage, 'prep', 30, 14, area, r => { r.f(1, 1, 28, 2); r.start(2, 12); r.sign(3, 10, LORE_PREP[stage]); r.s(6, 12, 'L'); r.s(9, 12, 'Q'); r.s(11, 12, 'K'); r.s(15, 12, 'F'); r.s(19, 12, 'N'); r.s(22, 12, 'Q'); r.s(24, 12, 'U'); r.s(25, 12, 'U'); r.s(13, 4, 'Y'); r.s(21, 4, 'Y'); r.door(28, 12); }); }
+function tunnelRoom(stage) { return makeRoom(stage, 'tunnel', 36, 10, 'cave', r => { r.f(1, 1, 34, 3); r.start(2, 8); r.sign(4, 7, 'the dark is just the page turned over.'); r.f(10, 8, 2, 1); r.f(20, 8, 3, 1); for (const x of [6, 15, 26, 31]) r.s(x, 8, 'M'); for (const x of [8, 18, 28]) r.s(x, 4, 'V'); r.door(34, 8); }); }
 function add(r) { r.i = ROOMS.length; ROOMS.push(r); }
 // ---- Stage 1: The Ink Gutter
 add(makeRoom(0, 'level', 44, 16, 'gutter', r => { r.f(1, 1, 42, 2); r.start(2, 14); r.sign(2, 14, 'A D run · Space jump'); r.f(10, 13, 3, 2); r.sign(13, 14, 'click to slash where you aim'); r.s(18, 14, 'b'); r.f(21, 14, 3, 1, '^'); r.f(20, 11, 5, 1, '=');
@@ -203,7 +204,7 @@ function circRect(cx, cy, r, b) { const nx = clamp(cx, b.x, b.x + b.w), ny = cla
 
 /* ============ difficulty ============ */
 function makeDiff(n) {
-  if (mode !== 'mp' || n <= 1) return { hp: 1, boss: 1, spd: 1, cd: 1, extra: 0, label: 'Normal', n: 1 };
+  if (mode !== 'mp' || n <= 1) return { hp: 1, boss: .75, spd: 1, cd: 1, extra: 0, label: 'Normal', n: 1 };
   const t = { 2: { hp: .9, boss: 1.3, spd: 1, cd: 1, extra: 0, label: 'Easy' }, 3: { hp: 1.2, boss: 2, spd: 1.08, cd: .9, extra: .35, label: 'Normal' }, 4: { hp: 1.5, boss: 2.8, spd: 1.15, cd: .8, extra: .65, label: 'Hard' }, 5: { hp: 1.8, boss: 3.6, spd: 1.25, cd: .7, extra: 1, label: 'Very hard' } }[Math.min(5, n)];
   return Object.assign({ n }, t);
 }
@@ -246,8 +247,10 @@ function camSnap() { const b = camBounds(); cam.x = b.tx; cam.y = b.ty; }
 const G = 2300, JV = 790, RUN = 340;
 const abil = () => ({ wall: curIdx < 0 || cur.kind === 'park' || cur.stage >= 1, dbl: curIdx < 0 || cur.kind === 'park' || cur.stage >= 2 });
 function hurt(fromX, amt = 1) { if (pl.inv > 0 || pl.dead || cut) return; if (mode === 'peace') return hazard(); pl.hp -= amt; pl.focus = 0; pl.glide = false; hud(); if (pl.hp <= 0) return die(); pl.inv = 1.1; hs = .1; shake = .28; pl.vx = (pl.x + 13 < fromX ? -1 : 1) * 420; pl.vy = -480; pl.dash = 0; pl.kbT = .2; pl.jumping = false; splat(pl.x + 13, pl.y + 20, 8, INK, 200); sfx(160, .2, 'sawtooth', .07, -80); }
-function hazard() { if (pl.inv > .9 || pl.dead || cut) return; if (mode === 'peace') { park.falls++; splat(pl.x + 13, pl.y + 30, 14, INK, 260); sfx(200, .25, 'sawtooth', .07, -120); fade = .45; hs = .15; pl.x = park.cp.x; pl.y = park.cp.y; pl.vx = pl.vy = 0; pl.dash = 0; pl.glide = false; pl.inv = 1; pl.scarf = []; pl.onMover = null; return; } pl.hp--; hud(); splat(pl.x + 13, pl.y + 30, 14, INK, 260); sfx(200, .25, 'sawtooth', .07, -120); shake = .25; if (pl.hp <= 0) return die(); hs = .25; fade = .5; pl.x = pl.safe.x; pl.y = pl.safe.y; pl.vx = pl.vy = 0; pl.dash = 0; pl.glide = false; pl.inv = 1.2; pl.scarf = []; }
-function die() { if (pl.dead) return; pl.dead = mode === 'mp' ? 4 : 1.2; prof.deaths++; persist(); shake = .35; pl.hp = 0; pl.glide = false; hud(); splat(pl.x + 13, pl.y + 20, 30); sfx(220, .4, 'sawtooth', .08, -160); if (mode === 'mp') toast('Splatted! Back in 4…'); }
+function hazard() { if (pl.inv > .9 || pl.dead || cut) return; if (mode === 'peace') { park.falls++; park.t += 3; splat(pl.x + 13, pl.y + 30, 14, INK, 260); sfx(200, .25, 'sawtooth', .07, -120); fade = .45; hs = .15; pl.x = park.cp.x; pl.y = park.cp.y; pl.vx = pl.vy = 0; pl.dash = 0; pl.glide = false; pl.inv = 1; pl.scarf = []; pl.onMover = null; return; } pl.hp--; hud(); splat(pl.x + 13, pl.y + 30, 14, INK, 260); sfx(200, .25, 'sawtooth', .07, -120); shake = .25; if (pl.hp <= 0) return die(); hs = .25; fade = .5; pl.x = pl.safe.x; pl.y = pl.safe.y; pl.vx = pl.vy = 0; pl.dash = 0; pl.glide = false; pl.inv = 1.2; pl.scarf = []; }
+function die() { if (pl.dead) return; pl.dead = mode === 'mp' ? 4 : 1.2; prof.deaths++;
+  if (mode === 'sp' && curIdx >= 0 && prof.credits > 0) { const amt = Math.max(1, Math.floor(prof.credits * .25)); prof.credits -= amt; prof.lost = { r: curIdx, x: pl.x, y: pl.y, n: amt }; toast('You dropped ' + amt + ' shards. Reach them to get them back.'); }
+  persist(); shake = .35; pl.hp = 0; pl.glide = false; hud(); splat(pl.x + 13, pl.y + 20, 30); sfx(220, .4, 'sawtooth', .08, -160); if (mode === 'mp') toast('Splatted! Back in 4…'); }
 function respawnSP() { const idx = prof.cp ? prof.cp.room : stageFirst(runStage); pl.hp = maxHp(); pl.ink = Math.min(pl.ink, inkMax()); enterRoom(idx, 'quiet'); fade = .7; }
 function respawnMP() { pl.dead = 0; pl.hp = maxHp(); pl.x = cur.start.x * T + 7; pl.y = (cur.start.y + 1) * T - pl.h; pl.vx = pl.vy = 0; pl.inv = 1.5; pl.safe = { x: pl.x, y: pl.y }; hud(); }
 function pogo() { pl.vy = -720; pl.jumping = false; pl.canDash = true; pl.dbl = false; pl.sx = .75; pl.sy = 1.3; pl.atk = Math.min(pl.atk, .06); sfx(700, .08, 'square', .04, 200); }
@@ -767,6 +770,7 @@ function drawDecor(c, X, Y, id, tx, ty) {
     ctx.restore(); }
 }
 function drawSigns() { ctx.font = '20px "Patrick Hand"'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (prof.lost && mode === 'sp' && cur && curIdx === prof.lost.r) { const L = prof.lost, lx = L.x + 13, ly = L.y + 20 + Math.sin(gt * 3) * 3; ctx.save(); ctx.fillStyle = 'rgba(30,28,40,.85)'; ctx.beginPath(); ctx.arc(lx, ly, 15, 0, 7); ctx.fill(); ctx.fillStyle = '#f6efdc'; ctx.font = '16px "Patrick Hand"'; ctx.fillText(String(L.n), lx, ly); ctx.restore(); ctx.font = '20px "Patrick Hand"'; }
   for (const s of cur.signs) { const tw = ctx.measureText(s.t).width + 26, x = s.x * T + tw / 2 - 6, y = s.y * T - 34 + Math.sin(gt * 1.5 + s.x) * 2; ctx.save(); ctx.translate(x, y); ctx.rotate((hash(s.x) - .5) * .06); sketchRect(-tw / 2, -17, tw, 34, s.x, '#fff8e6', 2.5); ctx.fillStyle = INK; ctx.fillText(s.t, 0, 1); ctx.fillStyle = '#d9553f'; ctx.beginPath(); ctx.arc(0, -17, 5, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); } }
 
 /* ============ drawing: creatures ============ */
@@ -920,6 +924,7 @@ function tick(dt) {
   for (const k in crumb) { const c = crumb[k]; if (c.t > 0) { c.t -= dt; if (c.t <= 0) { c.gone = 3; const [tx, ty] = k.split(',').map(Number); puff(tx * T + 20, ty * T + 20, 10, '#9fb6e0', 90); sfx(300, .12, 'triangle', .05, -150); } } else if (c.gone > 0) { c.gone -= dt; if (c.gone <= 0) delete crumb[k]; } }
   for (const m of cur.movers) { const k = .5 - .5 * Math.cos(gt * Math.PI * 2 / m.per), nx = m.ox + m.dx * k, ny = m.oy + m.dy * k; m.vx = nx - m.x; m.vy = ny - m.y; m.py = m.y; m.x = nx; m.y = ny; }
   if (mode === 'peace' && !park.done && state === 'play') park.t += dt;
+  if (prof.lost && mode === 'sp' && curIdx === prof.lost.r && !pl.dead && Math.hypot(pl.x - prof.lost.x, pl.y - prof.lost.y) < 44) { const n = prof.lost.n; prof.lost = null; award(n, pl.x + 13, pl.y - 10); persist(); toast('Shards recovered!'); }
   if (pl.dead > 0) { pl.dead -= dt; if (pl.dead <= 0) { if (mode === 'mp') respawnMP(); else respawnSP(); } }
   else playerStep(dt);
   arrowsStep(dt);
