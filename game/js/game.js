@@ -47,7 +47,7 @@ function makeRoom(stage, kind, w, h, area, fn) {
   let si = 0;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = g[j][i];
     if ('bftg$'.includes(c)) { R.spawns.push({ c, x: i * T, y: j * T, id: 's' + R.spawns.length }); g[j][i] = '.'; }
-    if (c === 'O') { R.spinners.push({ cx: i * T + 20, cy: j * T + 20, len: 100, spd: si++ % 2 ? -1.9 : 1.7 }); g[j][i] = '.'; }
+    if (c === 'O') { const easy = kind === 'park' ? 1 : .7; R.spinners.push({ cx: i * T + 20, cy: j * T + 20, len: kind === 'park' ? 100 : 80, spd: (si++ % 2 ? -1.9 : 1.7) * easy }); g[j][i] = '.'; }
     if (c === 'H' || c === 'I') { const k = R.movers.length; R.movers.push({ ox: i * T, oy: j * T, x: i * T, y: j * T, py: j * T, w: 3 * T, h: 16, dx: c === 'H' ? 5 * T : 0, dy: c === 'I' ? -4 * T : 0, per: 3.2 + (k % 3) * .5, vx: 0, vy: 0, id: k }); g[j][i] = '.'; } }
   return R;
 }
@@ -62,14 +62,14 @@ add(makeRoom(0, 'level', 50, 18, 'gutter', r => { r.f(1, 1, 48, 2); r.start(2, 1
   r.f(34, 16, 7, 1, '^'); r.s(35, 13, 'C'); r.s(37, 12, 'C'); r.s(39, 13, 'C'); r.s(44, 16, 'b'); r.s(40, 6, 'f'); r.s(46, 16, '$'); r.door(48, 16); }));
 add(makeRoom(0, 'level', 40, 22, 'gutter', r => { r.f(1, 1, 38, 2); r.start(2, 20); r.f(6, 18, 4, 1); r.f(12, 15, 4, 1); r.f(18, 12, 4, 1); r.f(25, 9, 4, 1); r.f(31, 7, 8, 1); r.f(14, 20, 6, 1, '^');
   r.s(15, 6, 'f'); r.s(30, 14, 'f'); r.s(23, 20, 'b'); r.s(20, 11, '$'); r.sign(2, 20, 'up and over'); r.door(38, 6); }));
-add(makeRoom(0, 'level', 52, 18, 'gutter', r => { r.f(1, 1, 50, 2); r.start(2, 16); r.sign(2, 16, 'sticky notes move: ride them'); r.f(8, 16, 30, 1, '~'); r.s(10, 13, 'H'); r.s(20, 13, 'C'); r.s(22, 12, 'C'); r.s(24, 13, 'C'); r.f(27, 11, 3, 1, '='); r.s(31, 13, 'H');
+add(makeRoom(0, 'level', 52, 18, 'gutter', r => { r.f(1, 1, 50, 2); r.start(2, 16); r.f(5, 14, 3, 1, '='); r.sign(2, 16, 'sticky notes move: ride them'); r.f(8, 16, 30, 1, '~'); r.s(10, 13, 'H'); r.s(20, 13, 'C'); r.s(22, 12, 'C'); r.s(24, 13, 'C'); r.f(27, 11, 3, 1, '='); r.s(31, 13, 'H');
   r.s(16, 7, 'f'); r.s(29, 6, 'f'); r.s(42, 16, 'b'); r.s(47, 16, 't'); r.s(44, 16, '$'); r.door(50, 16); }));
 add(prepRoom(0, 'gutter')); add(tunnelRoom(0));
 add(makeRoom(0, 'boss', 22, 14, 'gutter', r => { r.f(3, 9, 4, 1, '='); r.f(15, 9, 4, 1, '='); r.start(2, 12); r.door(20, 12); r.boss('eraser'); }));
 // ---- Stage 2: The Margins
 add(makeRoom(1, 'level', 46, 18, 'margins', r => { r.f(1, 1, 44, 2); r.start(2, 16); r.sign(2, 16, 'Sticky Gloves: jump off walls!'); r.f(8, 14, 5, 3); r.f(15, 12, 4, 1, '='); r.f(22, 10, 4, 1, '='); r.s(26, 16, 'g');
   r.f(30, 14, 4, 3); r.s(32, 13, 't'); r.f(36, 16, 4, 1, '^'); r.s(37, 13, 'C'); r.s(20, 5, 'f'); r.s(41, 16, 'b'); r.s(42, 16, '$'); r.door(44, 16); }));
-add(makeRoom(1, 'level', 20, 30, 'margins', r => { r.start(2, 28); r.f(9, 8, 2, 19); r.f(1, 22, 3, 1); r.f(6, 16, 3, 1); r.f(1, 11, 3, 1); r.f(14, 5, 5, 1); r.f(11, 28, 8, 1, '^'); r.s(5, 19, 'f'); r.s(14, 12, 'f'); r.sign(2, 28, 'climb!'); r.door(18, 4); }));
+add(makeRoom(1, 'level', 20, 30, 'margins', r => { r.start(2, 28); r.f(4, 26, 3, 1, '='); r.f(3, 23, 3, 1, '='); r.f(3, 19, 2, 1, '='); r.f(4, 13, 3, 1, '='); r.f(5, 9, 3, 1, '='); r.f(11, 6, 3, 1, '='); r.f(9, 8, 2, 19); r.f(1, 22, 3, 1); r.f(6, 16, 3, 1); r.f(1, 11, 3, 1); r.f(14, 5, 5, 1); r.f(11, 28, 8, 1, '^'); r.s(5, 19, 'f'); r.s(14, 12, 'f'); r.sign(2, 28, 'climb!'); r.door(18, 4); }));
 add(makeRoom(1, 'level', 48, 18, 'works', r => { r.f(1, 1, 46, 2); r.start(2, 16); r.s(12, 16, 'g'); r.f(8, 13, 3, 1, '='); r.s(18, 12, 'O'); r.f(22, 14, 3, 3); r.f(26, 16, 8, 1, '~'); r.s(28, 13, 'C'); r.s(31, 13, 'C');
   r.s(36, 16, 't'); r.s(40, 16, 'g'); r.s(30, 5, 'f'); r.s(44, 16, '$'); r.sign(2, 16, 'the knights hit hard'); r.door(46, 16); }));
 add(makeRoom(1, 'level', 30, 26, 'works', r => { r.f(1, 1, 28, 1); r.start(2, 24); r.f(8, 22, 5, 1); r.s(15, 21, 'I'); r.f(20, 16, 8, 1); r.s(24, 15, 'g'); r.f(12, 13, 6, 1); r.s(13, 12, 't'); r.f(5, 10, 5, 1); r.s(10, 7, 'H'); r.f(18, 5, 10, 1);
