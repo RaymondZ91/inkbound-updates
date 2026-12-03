@@ -62,14 +62,14 @@ function makeRoom(stage, kind, w, h, area, fn) {
   fn(api);
   let si = 0;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = g[j][i];
-    if ('bftg$'.includes(c)) { R.spawns.push({ c, x: i * T, y: j * T, id: 's' + R.spawns.length }); g[j][i] = '.'; }
+    if ('bftg$S'.includes(c)) { R.spawns.push({ c, x: i * T, y: j * T, id: 's' + R.spawns.length }); g[j][i] = '.'; }
     if (c === 'O') { const easy = kind === 'park' ? 1 : .7; R.spinners.push({ cx: i * T + 20, cy: j * T + 20, len: kind === 'park' ? 100 : 80, spd: (si++ % 2 ? -1.9 : 1.7) * easy }); g[j][i] = '.'; }
     if (c === 'P') { const k = R.movers.length; R.movers.push({ ox: i * T, oy: j * T, x: i * T, y: j * T, py: j * T, w: 3 * T, h: 16, dx: 0, dy: -3 * T, per: 3.6 + (k % 3) * .6, vx: 0, vy: 0, id: k, pillar: true }); g[j][i] = '.'; }
     if (c === 'H' || c === 'I') { const k = R.movers.length; R.movers.push({ ox: i * T, oy: j * T, x: i * T, y: j * T, py: j * T, w: 3 * T, h: 16, dx: c === 'H' ? 5 * T : 0, dy: c === 'I' ? -4 * T : 0, per: 3.2 + (k % 3) * .5, vx: 0, vy: 0, id: k }); g[j][i] = '.'; } }
   return R;
 }
 const LORE_PREP = ['the eraser ate the first page. it never stopped being hungry.', 'the stapler was a pencil case once. it still remembers.', 'the Ink King wrote all of this. the ink is his tears.'];
-function prepRoom(stage, area) { return makeRoom(stage, 'prep', 30, 14, area, r => { r.f(1, 1, 28, 2); r.start(2, 12); r.sign(3, 10, LORE_PREP[stage]); r.s(6, 12, 'L'); r.s(9, 12, 'Q'); r.s(11, 12, 'K'); r.s(15, 12, 'F'); r.s(19, 12, 'N'); r.s(22, 12, 'Q'); r.s(24, 12, 'U'); r.s(25, 12, 'U'); r.s(13, 4, 'Y'); r.s(21, 4, 'Y'); r.door(28, 12); }); }
+function prepRoom(stage, area) { return makeRoom(stage, 'prep', 30, 14, area, r => { r.f(1, 1, 28, 2); r.start(2, 12); r.s(4, 12, 'S'); r.s(17, 12, 'S'); r.sign(3, 10, LORE_PREP[stage]); r.s(6, 12, 'L'); r.s(9, 12, 'Q'); r.s(11, 12, 'K'); r.s(15, 12, 'F'); r.s(19, 12, 'N'); r.s(22, 12, 'Q'); r.s(24, 12, 'U'); r.s(25, 12, 'U'); r.s(13, 4, 'Y'); r.s(21, 4, 'Y'); r.door(28, 12); }); }
 function tunnelRoom(stage) { return makeRoom(stage, 'tunnel', 36, 10, 'cave', r => { r.f(1, 1, 34, 3); r.start(2, 8); r.sign(4, 7, 'the dark is just the page turned over.'); r.f(10, 8, 2, 1); r.f(20, 8, 3, 1); for (const x of [6, 15, 26, 31]) r.s(x, 8, 'M'); for (const x of [8, 18, 28]) r.s(x, 4, 'V'); r.door(34, 8); }); }
 function add(r) { r.i = ROOMS.length; const bn = BENCH[r.i]; if (bn) r.g[bn[1]][bn[0]] = 'F'; const ex = EXTRA[r.i]; if (ex) for (const [x, y, w, c] of ex) for (let i = x; i < x + w; i++) if (r.g[y][i] === '.') r.g[y][i] = c; ROOMS.push(r); }
 // ---- Stage 1: The Ink Gutter
@@ -237,6 +237,9 @@ function makeDiff(n) {
 
 /* ============ rooms: enter / spawn ============ */
 const amHost = () => mode !== 'mp' || (run && run.host === myPeer);
+// A statue: four rocks of health (16 hits). Each hit gives 4 shards, so breaking one gives about three rocks' worth. It comes back 20 seconds after it breaks.
+function statueAt(x, floorY) { return { type: 'statue', x, y: floorY - 20, w: 40, h: 60, hp: 16, max: 16, homeX: x, homeY: floorY - 20, cr: 4, id: 'st' + Math.random().toString(36).slice(2, 8) }; }
+function statueFrom(h) { return statueAt(h.x, h.y + 20); }
 function spawnEnemies() {
   ens = []; const d = diff || makeDiff(1); let k = 0;
   const mk = (s, id, dx) => { const x = s.x + dx;
@@ -244,7 +247,7 @@ function spawnEnemies() {
     if (s.c === 'f') return { type: 'bat', hx: x, hy: s.y, x, y: s.y, w: 30, h: 24, hp: 18, vx: 0, vy: 0, cr: 4 };
     if (s.c === 't') return { type: 'turret', x: x + 1, y: s.y + 2, w: 38, h: 38, hp: 30, cd: 1.5, face: -1, cr: 6 };
     if (s.c === 'g') return { type: 'guard', x, y: s.y - 12, w: 34, h: 52, hp: 80, dir: -1, st: 'walk', t: 0, kb: 0, cr: 10 };
-    return { type: 'rock', x, y: s.y, w: 40, h: 40, hp: 4, cr: 3 }; };
+    if (s.c === 'S') return statueAt(x, s.y); return { type: 'rock', x, y: s.y, w: 40, h: 40, hp: 4, cr: 3 }; };
   for (const s of cur.spawns) {
     const add1 = (id, dx) => { const e = mk(s, id, dx); if (e.type !== 'rock') e.hp = Math.round(e.hp * d.hp); e.id = id; e.max = e.hp; e.flash = 0; e.ph = hash(k++ * 3.7) * 6; ens.push(e); };
     add1(s.id, 0);
@@ -382,6 +385,9 @@ function nearest(x, y) { let b = null, bd = 1e9; for (const p of players()) { co
 function applyHit(id, dmg, kx, ky, mine) {
   if (id === 'B') { if (boss && boss.hp > 0 && !cut) hitBoss(dmg); return; }
   const e = ens.find(e => e.id === id); if (!e || e.hp <= 0) return;
+  if (e.type === 'statue') { e.hp--; e.flash = .12; shake = .06; sfx(260, .05, 'square', .05); shardBurst(e.x + 20, e.y + 20, 3); giveKill(e.id + ':' + e.hp, 4, e.x + 20, e.y);
+    if (e.hp <= 0) { puff(e.x + 20, e.y + 30, 22, '#8b8fa3', 280); giveKill(e.id, 2, e.x + 20, e.y); const ri = curIdx, home = { x: e.homeX, y: e.homeY }; setTimeout(() => { if (curIdx === ri && cur && !cut) ens.push(statueFrom(home)); }, 20000); }
+    return; }
   if (e.type === 'rock') { e.hp--; e.flash = .12; shake = .08; sfx(300, .06, 'square', .05); shardBurst(e.x + 20, e.y + 10, 3); giveKill(e.id + ':' + e.hp, 3, e.x + 20, e.y); if (e.hp <= 0) { puff(e.x + 20, e.y + 20, 16, '#8b93a6', 260); giveKill(e.id, 10, e.x + 20, e.y); } return; }
   e.hp -= dmg; e.flash = .12; splat(e.x + e.w / 2, e.y + e.h / 2, 6, INK, 200);
   if (e.type === 'bug' || e.type === 'guard') { if (kx) e.kb = Math.sign(kx) * (e.type === 'guard' ? 260 : 500); } if (e.type === 'bat') { e.vx += kx * 420; e.vy += ky * 420; }
@@ -390,7 +396,7 @@ function applyHit(id, dmg, kx, ky, mine) {
 function giveKill(id, cr, x, y) { award(cr, x, y); kills.push([id + '#' + runNo + ':' + curIdx, cr]); if (kills.length > 40) kills.shift(); }
 function enemiesStep(dt) {
   const d = diff || makeDiff(1);
-  for (const e of ens) { e.flash = Math.max(0, e.flash - dt); if (e.type === 'rock' || e.hp <= 0) continue; const tgt = nearest(e.x + e.w / 2, e.y + e.h / 2), px = tgt ? tgt.p.x : -1e5, py = tgt ? tgt.p.y : -1e5;
+  for (const e of ens) { e.flash = Math.max(0, e.flash - dt); if (e.type === 'rock' || e.type === 'statue' || e.hp <= 0) continue; const tgt = nearest(e.x + e.w / 2, e.y + e.h / 2), px = tgt ? tgt.p.x : -1e5, py = tgt ? tgt.p.y : -1e5;
     if (e.type === 'bug' || e.type === 'guard') { let sp = (e.type === 'bug' ? 70 : 55) * d.spd;
       if (e.type === 'guard') { const dxp = px - (e.x + 17), near = Math.abs(dxp) < 420 && Math.abs(py - (e.y + 26)) < 90; e.t -= dt;
         if (e.st === 'walk') { if (near) { e.dir = Math.sign(dxp) || 1; sp = 95 * d.spd; if (Math.abs(dxp) < 150) { e.st = 'tele'; e.t = .45 * d.cd; sfx(250, .2, 'square', .04, -100); } } }
@@ -410,7 +416,7 @@ function enemiesStep(dt) {
 // local damage checks (every client checks itself against what it sees)
 function selfDamage() {
   if (pl.dead || cut) return; const hb = { x: pl.x + 4, y: pl.y + 6, w: pl.w - 8, h: pl.h - 8 };
-  for (const e of ens) if (e.type !== 'rock' && e.hp > 0 && ov(hb, e)) { hurt(e.x + e.w / 2); break; }
+  for (const e of ens) if (e.type !== 'rock' && e.type !== 'statue' && e.hp > 0 && ov(hb, e)) { hurt(e.x + e.w / 2); break; }
   for (const p of proj) { if (p.delay > 0) continue; if (p.k === 'wave') { if (ov(hb, { x: p.x - 13, y: p.y - 30, w: 26, h: 30 })) hurt(p.x - p.vx); } else if (circRect(p.x, p.y, p.r * .8, hb)) { hurt(p.x - p.vx); if (amHost()) p.life = 0; } }
   if (boss && boss.st !== 'intro' && boss.st !== 'dead') { const b = boss; if (b.type === 'king' ? circRect(b.x, b.y, b.r * .85, hb) : ov(hb, { x: b.x + 8, y: b.y + 6, w: b.w - 16, h: b.h - 6 })) hurt(b.type === 'king' ? b.x : b.x + b.w / 2); }
 }
@@ -820,6 +826,7 @@ function drawSigns() { ctx.font = '20px "Patrick Hand"'; ctx.textAlign = 'center
 function eyes(x, y, r, lookX, lookY, angry, red) { for (const o of [-1, 1]) { blob(x + o * r * 1.3, y, r, o * 7 + 3, '#fffdf6', 2.5, 10); ctx.fillStyle = red ? '#d9553f' : INK; ctx.beginPath(); ctx.arc(x + o * r * 1.3 + lookX * r * .4, y + lookY * r * .4, r * .45, 0, 7); ctx.fill(); if (angry) line(x + o * r * 1.3 - r, y - r * 1.3 + (o > 0 ? -r * .5 : r * .5) * -1, x + o * r * 1.3 + r, y - r * 1.3 + (o > 0 ? r * .5 : -r * .5) * -1, o * 13, 3); } }
 function hpBar(e) { if (e.hp < e.max && e.type !== 'rock') { ctx.fillStyle = INK; ctx.fillRect(e.x, e.y - 12, e.w, 5); ctx.fillStyle = '#d9553f'; ctx.fillRect(e.x, e.y - 12, e.w * Math.max(0, e.hp) / e.max, 5); } }
 function drawEnemy(e) { const fl = e.flash > 0, cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+  if (e.type === 'statue') { const cracks = Math.round((16 - e.hp) / 3); ctx.save(); ctx.translate(cx, e.y + e.h); ctx.fillStyle = fl ? '#fff' : '#8b8fa3'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.rect(-18, -6, 36, 6); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(-10, -46); ctx.lineTo(10, -46); ctx.lineTo(12, -6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -56, 11, 0, 7); ctx.fill(); ctx.stroke(); ctx.lineWidth = 2; for (let i = 0; i < cracks; i++) { ctx.beginPath(); ctx.moveTo(-8 + i * 5, -40 + (i % 2) * 14); ctx.lineTo(-4 + i * 5, -30 + (i % 2) * 10); ctx.stroke(); } ctx.restore(); return; }
   if (e.type === 'rock') { const s = 1 - (4 - e.hp) * .08; ctx.save(); ctx.translate(cx, e.y + e.h); ctx.scale(s, s); polyPath([[-20, 0], [-18, -24], [-6, -38], [10, -34], [20, -18], [19, 0]]); ctx.fillStyle = fl ? '#fff' : '#6b7184'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke(); for (const [a, b] of [[-8, -20], [6, -26], [8, -10]]) { ctx.save(); ctx.translate(a, b); ctx.rotate(.78); ctx.fillStyle = '#b9c0d4'; ctx.fillRect(-4, -4, 8, 8); ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.strokeRect(-4, -4, 8, 8); ctx.restore(); } ctx.restore(); return; }
   if (e.type === 'bug') { const st = Math.sin(gt * 14 + e.ph) * 4; for (let i = -1; i <= 1; i++) line(cx + i * 10, cy + 4, cx + i * 10 + (i % 2 ? st : -st), e.y + e.h + 2, i * 3 + e.ph, 2.5); ctx.save(); ctx.translate(cx, cy); ctx.scale(1.45, 1); blob(0, 0, 13, e.ph * 10, fl ? '#fff' : '#3a3550', 3); ctx.restore(); line(cx + e.dir * 12, e.y + 2, cx + e.dir * 20, e.y - 10, e.ph, 2); line(cx + e.dir * 4, e.y + 1, cx + e.dir * 8, e.y - 11, e.ph + 3, 2); eyes(cx + e.dir * 8, cy - 4, 4.5, e.dir, 0, true); }
   else if (e.type === 'bat') { const f2 = Math.sin(gt * 18 + e.ph) * 10; for (const o of [-1, 1]) { polyPath([[cx + o * 8, cy - 2], [cx + o * 30, cy - 10 + f2], [cx + o * 24, cy + 2 + f2 * .5], [cx + o * 14, cy + 6]]); ctx.fillStyle = fl ? '#fff' : '#2b2b33'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke(); } blob(cx, cy, 13, e.ph * 10, fl ? '#fff' : (e.summoned ? '#1f2440' : '#2b2b33'), 3); eyes(cx, cy - 2, 4, 0, .3, true, true); }
