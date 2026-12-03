@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkbound</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+/* VOICE: moody sketchbook adventure — scrappy ink, eerie caves, a bit epic
+   IDEA: a cursed notebook; every page is a stage, every margin hides a monster, friends meet in the Inkwell Plaza
+   PICTURE: the full-screen game canvas: dark hatched ink terrain against misty layered silhouettes
+   COLOUR and TYPE: Doodle Duels palette — paper #f3ecd8, ink #18181e, cardboard, red scarf #d9553f; Permanent Marker + Patrick Hand
+   LAYOUT: full-bleed canvas; paper-card HUD top-left; floating tilted title board; paper overlay menus */
+:root{color-scheme:light;--ink:#18181e;--paper:#f3ecd8;--red:#d9553f;--blue:#4f7fd0;--gold:#e0a83a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#14151d;font-family:'Patrick Hand',cursive;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+.paper{background:var(--paper) repeating-linear-gradient(0deg,transparent 0 27px,rgba(100,140,210,.28) 27px 29px);border:3px solid var(--ink);border-radius:12px 8px 14px 9px/9px 14px 8px 12px;box-shadow:4px 5px 0 rgba(0,0,0,.4)}
+.pbtn{font-family:inherit;color:var(--ink);cursor:pointer;background:#fff8e6;border:2.5px solid var(--ink);border-radius:12px 8px 13px 7px/8px 13px 7px 12px;padding:8px 18px;font-size:20px;min-height:44px;box-shadow:2px 3px 0 rgba(0,0,0,.3);transition:transform .08s,background .1s}
+.pbtn:hover:not(:disabled){transform:rotate(-1.5deg) scale(1.05);background:#fff1b8}.pbtn:active:not(:disabled){transform:scale(.95)}
+.pbtn:disabled{opacity:.45;cursor:not-allowed}
+.pbtn:focus-visible,input:focus-visible{outline:3px dashed var(--red);outline-offset:3px}
+.pbtn.big{font-family:'Permanent Marker';font-size:28px;padding:8px 30px}
+.pbtn.red{background:#d9553f;color:#fff8e6}.pbtn.red:hover:not(:disabled){background:#e86a53}
+h1,h2,h3{font-family:'Permanent Marker';font-weight:normal;margin:0}
+h2{font-size:34px;line-height:1.1}h3{font-size:22px}
+.tape{position:relative}.tape::before,.tape::after{content:'';position:absolute;width:74px;height:24px;background:rgba(236,217,143,.9);top:-12px;left:-22px;transform:rotate(-28deg);z-index:2}
+.tape::after{left:auto;right:-22px;transform:rotate(28deg)}
+.ov{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,10,16,.55)}
+.card{width:min(560px,100%);max-height:92vh;overflow:auto;padding:22px 26px;text-align:center}
+.card.wide{width:min(920px,100%)}
+.card p{font-size:19px;margin:6px 0;line-height:1.3}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:14px;text-align:left;margin-top:10px}
+.tile{border:3px solid var(--ink);border-radius:12px 9px 13px 8px;padding:12px 14px;background:#fffaf0;box-shadow:3px 4px 0 rgba(0,0,0,.2);display:flex;flex-direction:column;gap:5px;font:inherit;color:inherit;text-align:left}
+button.tile{cursor:pointer;transition:transform .1s}button.tile:hover:not(:disabled){transform:rotate(-1deg) scale(1.02)}button.tile:disabled{opacity:.5;cursor:not-allowed;filter:grayscale(.7)}
+.tile b{font-family:'Permanent Marker';font-weight:normal;font-size:21px;line-height:1.1}
+.tile small{font-size:16px;opacity:.75}
+.tile .sw{height:54px;border:2px solid var(--ink);border-radius:6px}
+.modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tile.mode{cursor:pointer;transition:transform .1s}.tile.mode .sw{height:70px}.tile.mode b{font-size:26px}
+.tile.mode.sel{background:#fff1b8;box-shadow:inset 0 0 0 3px var(--gold),3px 4px 0 rgba(0,0,0,.2);transform:rotate(-1deg)}
+#modePane{margin-top:12px;text-align:left}#modePane p{font-size:18px}
+@media(max-width:640px){.modes{grid-template-columns:1fr}}
+.pips{letter-spacing:3px;font-size:15px}
+.shard{display:inline-block;width:.62em;height:.62em;background:#9aa6c4;border:2px solid var(--ink);transform:rotate(45deg);margin:0 6px 0 2px}
+/* loading */
+#loading{position:fixed;inset:0;z-index:50;background:#14151d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#f3ecd8;transition:opacity .5s}
+#loading .logo{font-family:'Permanent Marker';font-size:clamp(46px,10vw,96px);letter-spacing:4px;transform:rotate(-3deg);text-shadow:4px 4px 0 #000}
+#loading .bar{width:min(440px,80vw);height:24px;border:3px solid #f3ecd8;border-radius:12px 8px 13px 7px;overflow:hidden;background:#1d2030}
+#loading .bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(60deg,#d9553f 0 10px,#b8402e 10px 15px);transition:width .25s}
+#loading .tip{font-size:21px;opacity:.8;min-height:1.3em;text-align:center;padding:0 20px}
+.drip{position:absolute;top:0;width:10px;border-radius:0 0 6px 6px;background:#0b0c12;animation:drip 3s ease-in infinite}
+@keyframes drip{0%{height:0}60%{height:var(--h)}100%{height:var(--h);opacity:0}}
+/* title */
+#titleScr{position:fixed;inset:0;z-index:30;cursor:pointer;background:#262b40}
+#tcv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#titleScr .cta{position:absolute;left:0;right:0;bottom:9%;text-align:center;font-family:'Permanent Marker';font-size:clamp(24px,4.5vw,44px);color:#f6efdc;text-shadow:3px 3px 0 #18181e,-2px -2px 0 #18181e,2px -2px 0 #18181e,-2px 2px 0 #18181e;animation:blink 1.6s ease-in-out infinite;pointer-events:none}
+@keyframes blink{50%{opacity:.35}}
+/* account */
+.field{display:grid;gap:4px;text-align:left;margin:12px 0}
+.field label{font-size:18px}
+input[type=text]{font:inherit;font-size:22px;padding:8px 12px;border:3px solid var(--ink);border-radius:10px 7px 11px 8px;background:#fffdf6;width:100%}
+.colors{display:flex;gap:8px;flex-wrap:wrap}
+.colors button{width:40px;height:40px;border-radius:50%;border:3px solid var(--ink);cursor:pointer}
+.colors button.on{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink)}
+.note{font-size:16px;opacity:.75}
+.err{color:#b8402e;font-size:17px;min-height:1.2em}
+/* HUD */
+#hud{position:fixed;top:12px;left:12px;padding:8px 14px 10px;z-index:5;transform:rotate(-.6deg);display:grid;gap:4px;min-width:250px}
+#hud .r{display:flex;align-items:center;gap:10px}
+#hH{font-size:26px;letter-spacing:1px;line-height:1}#hH .f{color:var(--red)}#hH .e{color:rgba(24,24,30,.25)}
+#hud b{font-family:'Permanent Marker';font-weight:normal;font-size:19px}
+.meter{height:11px;border:2px solid var(--ink);border-radius:6px;overflow:hidden;background:#fff;flex:1}
+.meter i{display:block;height:100%;width:0;transition:width .15s;background:repeating-linear-gradient(60deg,#2c3e7a 0 6px,#1f2d5c 6px 9px)}
+.slots{display:flex;gap:6px}
+.slot{border:2.5px solid var(--ink);border-radius:8px;padding:0 8px;font-size:16px;background:#fff;opacity:.55}
+.slot.on{background:#fff1b8;opacity:1;box-shadow:inset 0 0 0 2px var(--gold)}
+.slot kbd{font-family:'Permanent Marker';font-size:13px;margin-right:4px}
+#stageLbl{font-size:15px;opacity:.75}
+#hudBtns{position:fixed;top:12px;right:12px;display:flex;gap:8px;z-index:6}
+#partyHud{position:fixed;left:12px;top:150px;z-index:5;display:grid;gap:5px}
+#partyHud div{background:rgba(243,236,216,.9);border:2px solid var(--ink);border-radius:8px;padding:1px 10px;font-size:17px;display:flex;gap:8px;align-items:center}
+#partyHud i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--ink)}
+#bossBar{position:fixed;left:50%;top:12px;transform:translateX(-50%) rotate(.4deg);width:min(520px,52vw);padding:6px 14px 10px;z-index:5;text-align:center}
+#bossBar b{font-family:'Permanent Marker';font-weight:normal;font-size:21px;letter-spacing:2px}
+#bossBar .bar{height:16px;border:2.5px solid var(--ink);border-radius:6px;overflow:hidden;background:#fff;margin-top:2px}
+#bossBar .bar i{display:block;height:100%;width:100%;background:repeating-linear-gradient(60deg,#d9553f 0 8px,#b8402e 8px 12px);transition:width .15s}
+#bigTitle{position:fixed;top:27%;left:50%;transform:translate(-50%,-50%) rotate(-2deg);font-family:'Permanent Marker';font-size:clamp(34px,7.5vw,76px);color:#f6efdc;text-shadow:3px 3px 0 var(--ink),-2px -2px 0 var(--ink),2px -2px 0 var(--ink),-2px 2px 0 var(--ink);opacity:0;transition:opacity .6s;z-index:7;pointer-events:none;white-space:nowrap;text-align:center;line-height:1}
+#bigTitle small{display:block;font-family:'Patrick Hand';font-size:clamp(18px,3.4vw,26px);margin-top:8px}
+#bigTitle.on{opacity:1}
+#toast{position:fixed;top:128px;left:50%;transform:translateX(-50%) rotate(-1deg);font-family:'Permanent Marker';font-size:25px;color:#f6efdc;text-shadow:2px 2px 0 var(--ink),-1px -1px 0 var(--ink),1px -1px 0 var(--ink),-1px 1px 0 var(--ink);opacity:0;transition:opacity .3s;z-index:7;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1}
+#prompt{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);padding:4px 16px;font-size:20px;z-index:6}
+/* lobby */
+#lobbyUI{position:fixed;inset:0;z-index:8;pointer-events:none}
+#lobbyUI>*{pointer-events:auto}
+#lobbyTop{position:absolute;top:12px;left:12px;display:flex;gap:12px;align-items:center;padding:8px 14px}
+#lobbyTop .av{width:44px;height:44px;border-radius:50%;border:3px solid var(--ink)}
+#lobbyTop b{font-family:'Permanent Marker';font-weight:normal;font-size:22px;display:block;line-height:1}
+#lobbyRight{position:absolute;top:12px;right:12px;display:flex;gap:8px}
+#playBig{position:absolute;bottom:22px;left:50%;transform:translateX(-50%) rotate(-1deg);font-family:'Permanent Marker';font-size:46px;padding:6px 46px;border-width:4px}
+#playBig:hover{transform:translateX(-50%) rotate(1deg) scale(1.05)}
+#partyPanel{position:absolute;left:12px;bottom:22px;width:min(270px,44vw);padding:10px 14px}
+#partyPanel h3{font-size:20px}
+#partyList{display:grid;gap:4px;margin:6px 0;font-size:18px}
+#partyList div{display:flex;align-items:center;gap:8px}
+#partyList i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink);flex:none}
+#onlineInfo{position:absolute;right:12px;bottom:22px;max-width:260px;padding:8px 12px;font-size:16px;text-align:right}
+#pop{position:fixed;z-index:12;padding:10px 14px;text-align:center;min-width:180px}
+#pop b{font-family:'Permanent Marker';font-weight:normal;font-size:22px;display:block}
+#invites{position:fixed;top:80px;left:50%;transform:translateX(-50%);z-index:15;display:grid;gap:8px}
+#invites .paper{padding:10px 16px;text-align:center;font-size:19px}
+/* misc */
+.keys{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;text-align:left;font-size:17px;margin:10px auto;width:fit-content}
+kbd{font-family:'Permanent Marker';font-size:14px;border:2px solid var(--ink);border-radius:6px;padding:0 5px;background:#fff}
+.tabs{display:flex;gap:6px;justify-content:center;margin:8px 0}
+.tabs button{border:2.5px solid var(--ink);border-radius:9px 9px 0 0;background:#e9dcb8;padding:6px 18px;font:inherit;font-size:20px;cursor:pointer}
+.tabs button.on{background:#fffaf0;transform:translateY(2px)}
+#curtain{position:fixed;inset:0;background:#0b0c12;z-index:40;opacity:0;pointer-events:none;transition:opacity .35s}
+#curtain.on{opacity:1}
+#touch{position:fixed;inset:auto 0 0 0;height:180px;z-index:6;pointer-events:none;display:flex;justify-content:space-between;padding:0 10px 14px;align-items:flex-end}
+#touch .grp{display:grid;gap:8px;pointer-events:auto}
+#touch .lg{grid-template-columns:repeat(3,58px);grid-template-rows:58px 58px}
+#touch .rg{grid-template-columns:repeat(3,62px);grid-template-rows:54px 68px}
+#touch button{border-radius:50%;font-family:'Permanent Marker';font-size:15px;padding:0;background:rgba(255,248,230,.85);border:3px solid var(--ink);box-shadow:2px 3px 0 rgba(0,0,0,.25);color:var(--ink)}
+#touch button.on{background:#fff1b8;transform:scale(.94)}
+@media(max-width:640px){#hud{min-width:0}#hH{font-size:21px}#bossBar{top:150px;width:86vw}#toast{font-size:19px;top:200px}#prompt{bottom:200px}#playBig{bottom:200px;font-size:34px}#partyPanel{bottom:200px}#onlineInfo{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="loading">
+  <div id="drips"></div>
+  <div class="logo">INKBOUND</div>
+  <div class="bar"><i id="loadBar"></i></div>
+  <div class="tip" id="loadTip">Spilling the ink…</div>
+</div>
+
+<div id="titleScr" class="hidden"><canvas id="tcv"></canvas><div class="cta">click anywhere to continue</div></div>
+
+<div class="ov hidden" id="account"><div class="card paper tape">
+  <h2 id="accTitle">Create your account</h2>
+  <div class="tabs" id="accTabs"><button data-t="login">Log in</button><button data-t="new" class="on">New account</button></div>
+  <div id="accLogin" class="hidden">
+    <p id="accWelcome"></p>
+    <div class="row"><button class="pbtn big" id="loginBtn">LOG IN</button></div>
+  </div>
+  <div id="accNew">
+    <div class="field"><label for="uname">Username</label><input type="text" id="uname" maxlength="14" autocomplete="off" placeholder="InkHero"></div>
+    <div class="field"><label>Scarf colour</label><div class="colors" id="colorPick"></div></div>
+    <div class="err" id="accErr"></div>
+    <div class="row"><button class="pbtn big" id="createBtn">CREATE ACCOUNT</button></div>
+  </div>
+  <p class="note" id="accNote">No password needed: your account is locked to your Claude sign-in, so nobody else can log in as you.</p>
+</div></div>
+
+<div id="hud" class="paper hidden">
+  <div class="r"><span id="hH"></span><span><i class="shard"></i><b id="hCr">0</b></span></div>
+  <div class="r"><span style="font-size:15px;width:2.4em">Ink</span><div class="meter" id="inkM"><i></i></div></div>
+  <div class="r"><div class="slots"><span class="slot on" id="slot1"><kbd>1</kbd>Sword</span><span class="slot" id="slot2"><kbd>2</kbd>Bow</span></div></div>
+  <div id="stageLbl"></div>
+</div>
+<div id="partyHud" class="hidden"></div>
+<div id="hudBtns" class="hidden"><button class="pbtn" id="shopBtn">Shop <kbd>B</kbd></button><button class="pbtn" id="pauseBtn" aria-label="Pause">II</button></div>
+<div id="toast"></div>
+<div id="bigTitle"></div>
+<div id="prompt" class="paper hidden"></div>
+<div id="bossBar" class="paper hidden"><b id="bossName"></b><div class="bar"><i id="bossHp"></i></div></div>
+
+<div id="lobbyUI" class="hidden">
+  <div id="lobbyTop" class="paper"><canvas class="av" id="myAv" width="88" height="88"></canvas><div><b id="myName"></b><span id="myInfo" style="font-size:16px"></span></div></div>
+  <div id="lobbyRight"><button class="pbtn" id="lShop">Shop <kbd>B</kbd></button><button class="pbtn" id="lHelp">Controls</button><button class="pbtn" id="lOut">Log out</button></div>
+  <div id="partyPanel" class="paper"><h3>Your party</h3><div id="partyList"></div><div class="row" style="margin-top:4px"><button class="pbtn hidden" id="leaveParty" style="font-size:16px;min-height:36px;padding:4px 12px">Leave party</button></div><div class="note">Click another player to invite them.</div></div>
+  <div id="onlineInfo" class="paper"></div>
+  <button class="pbtn red" id="playBig">PLAY</button>
+</div>
+<div id="pop" class="paper hidden"><b id="popName"></b><span id="popInfo" style="font-size:16px"></span><div class="row" style="margin-top:6px"><button class="pbtn" id="popInvite">Invite to party</button></div></div>
+<div id="invites"></div>
+
+<div class="ov hidden" id="playMenu"><div class="card paper wide tape">
+  <h2>Play</h2>
+  <div class="grid modes" id="modeGrid"></div>
+  <div id="modePane"></div>
+  <div class="row"><button class="pbtn" id="playClose">Back to the plaza</button></div>
+</div></div>
+
+<div class="ov hidden" id="shop"><div class="card paper wide tape">
+  <h2>The Ink Shop</h2>
+  <p style="font-size:22px"><i class="shard"></i><b id="shopCr" style="font-family:'Permanent Marker';font-weight:normal">0</b> shards</p>
+  <div class="grid" id="shopGrid"></div>
+  <div class="row"><button class="pbtn big" id="shopDone">DONE</button></div>
+</div></div>
+
+<div class="ov hidden" id="help"><div class="card paper tape">
+  <h2>Controls</h2>
+  <div class="keys">
+    <span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span><span>run</span>
+    <span><kbd>Space</kbd></span><span>jump · again in the air to glide</span>
+    <span>click / <kbd>J</kbd></span><span>attack where your cursor is</span>
+    <span><kbd>1</kbd> · <kbd>2</kbd></span><span>sword · bow</span>
+    <span><kbd>Shift</kbd></span><span>dash</span>
+    <span>hold <kbd>F</kbd></span><span>spend ink to heal</span>
+    <span><kbd>B</kbd></span><span>shop</span>
+    <span><kbd>Esc</kbd></span><span>pause</span>
+  </div>
+  <p class="note">Slash down in mid-air to bounce off enemies and spikes. Wall-jumping unlocks on page 2, double jump on page 3.</p>
+  <div class="row"><button class="pbtn big" id="helpClose">GOT IT</button></div>
+</div></div>
+
+<div class="ov hidden" id="pause"><div class="card paper tape">
+  <h2>Paused</h2>
+  <p id="pauseInfo"></p>
+  <div class="row"><button class="pbtn big" id="resumeBtn">RESUME</button></div>
+  <div class="row"><button class="pbtn" id="pHelp">Controls</button><button class="pbtn" id="leaveRun">Back to the plaza</button></div>
+</div></div>
+
+<div class="ov hidden" id="finale"><div class="card paper tape">
+  <h2 id="finTitle">The notebook is free</h2>
+  <p id="finText"></p>
+  <div class="row"><button class="pbtn big hidden" id="finNext">NEXT COURSE</button><button class="pbtn hidden" id="finRetry">Try again</button><button class="pbtn big" id="finBtn">BACK TO THE PLAZA</button></div>
+</div></div>
+
+<div id="curtain"></div>
+
+<div id="touch" class="hidden">
+  <div class="grp lg"><button data-k="w1">1</button><button data-k="u">▲</button><button data-k="w2">2</button><button data-k="l">◀</button><button data-k="dn">▼</button><button data-k="r">▶</button></div>
+  <div class="grp rg"><button data-k="h">HEAL</button><button data-k="d">DASH</button><button data-k="b">SHOP</button><button data-k="a">HIT</button><button data-k="j" style="grid-column:span 2;border-radius:40px">JUMP</button></div>
+</div>
+
+<script src="js/net.js"></script>
+<script src="js/title.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
