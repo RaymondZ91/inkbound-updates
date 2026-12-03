@@ -230,7 +230,7 @@ function circRect(cx, cy, r, b) { const nx = clamp(cx, b.x, b.x + b.w), ny = cla
 
 /* ============ difficulty ============ */
 function makeDiff(n) {
-  if (mode !== 'mp' || n <= 1) return { hp: 1, boss: .75, spd: 1, cd: 1, extra: 0, label: 'Normal', n: 1 };
+  if (mode !== 'mp' || n <= 1) return { hp: 1, boss: .55, spd: 1, cd: 1, extra: 0, label: 'Normal', n: 1 };
   const t = { 2: { hp: .9, boss: 1.3, spd: 1, cd: 1, extra: 0, label: 'Easy' }, 3: { hp: 1.2, boss: 2, spd: 1.08, cd: .9, extra: .35, label: 'Normal' }, 4: { hp: 1.5, boss: 2.8, spd: 1.15, cd: .8, extra: .65, label: 'Hard' }, 5: { hp: 1.8, boss: 3.6, spd: 1.25, cd: .7, extra: 1, label: 'Very hard' } }[Math.min(5, n)];
   return Object.assign({ n }, t);
 }
@@ -736,7 +736,19 @@ $('loginBtn').onclick = () => enterLobby();
 $('createBtn').onclick = () => { const n = $('uname').value.trim(); if (!/^[A-Za-z0-9_ ]{3,14}$/.test(n)) { $('accErr').textContent = 'Use 3–14 letters, numbers or spaces.'; return; }
   const keep = prof.name ? false : true; if (!keep) prof = NEWPROF(); prof.name = n; prof.color = pickColor; persist(); $('accErr').textContent = ''; enterLobby(); };
 $('uname').addEventListener('keydown', e => { if (e.key === 'Enter') $('createBtn').click(); });
-function enterLobby() { showOv(null); state = 'lobby'; setScreen('lobby'); enterRoom(-1, 'quiet'); pl.hp = maxHp(); lobbyRender(); lobbyPresence(); bigTitle('The Inkwell Plaza', 'meet other doodles · press ↑ at the Play book', 2.6); sfx(523, .12, 'triangle', .05); }
+const TUT = [
+  ['Move and jump', 'A and D to run. Space to jump. Jump again in the air to glide.'],
+  ['Fight', 'Click to slash where your cursor is. Press 1 for the sword and 2 for the bow. W aims the sword up.'],
+  ['Dash and climb', 'Shift dashes. After Sticky Gloves you can jump off walls. After Paper Wings you can double jump.'],
+  ['Rest and save', 'Ink fountains heal you and save your checkpoint. If you die, part of your shards drop where you fell. Walk back to them to get them back.'],
+  ['Shop and charms', 'Press B to open the shop. Spend shards on upgrades and charms. Charms give you a passive boost, and you can equip two.'],
+  ['Play', 'Open the Play book in the lobby. Adventure is the story. Peaceful has parkour courses. Multiplayer lets your party share a harder run.'],
+];
+let tutStep = 0;
+function showTutorial() { if (prof.seen.tut) return; tutStep = 0; const o = document.createElement('div'); o.id = 'tutorial'; o.style.cssText = 'position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(10,9,16,.55)'; document.body.appendChild(o); drawTut(o); }
+function drawTut(o) { const [t, d] = TUT[tutStep]; o.innerHTML = ''; const box = document.createElement('div'); box.className = 'paper'; box.style.cssText = 'max-width:460px;padding:22px 26px;text-align:center'; box.innerHTML = '<small>How to play · ' + (tutStep + 1) + ' of ' + TUT.length + '</small>'; const h = document.createElement('h2'); h.textContent = t; const p = document.createElement('p'); p.textContent = d; box.appendChild(h); box.appendChild(p); const row = document.createElement('div'); row.className = 'row'; const skip = document.createElement('button'); skip.className = 'pbtn'; skip.textContent = 'Skip'; skip.onclick = () => endTut(o); const next = document.createElement('button'); next.className = 'pbtn big red'; next.textContent = tutStep === TUT.length - 1 ? 'Start' : 'Next'; next.onclick = () => { if (tutStep >= TUT.length - 1) endTut(o); else { tutStep++; drawTut(o); } }; row.appendChild(skip); row.appendChild(next); box.appendChild(row); o.appendChild(box); }
+function endTut(o) { prof.seen.tut = true; persist(); o.remove(); }
+function enterLobby() { showOv(null); state = 'lobby'; setScreen('lobby'); enterRoom(-1, 'quiet'); pl.hp = maxHp(); lobbyRender(); lobbyPresence(); showTutorial(); bigTitle('The Inkwell Plaza', 'meet other doodles · press ↑ at the Play book', 2.6); sfx(523, .12, 'triangle', .05); }
 
 /* ============ drawing: background ============ */
 function silhouette(kind, x, base, h, s, col) { ctx.fillStyle = col;
